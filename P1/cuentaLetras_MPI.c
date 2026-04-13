@@ -43,13 +43,13 @@ int main(int argc, char *argv[]){
     L = *argv[2];
     //Bucle para enviar n y L a los procesos destino
     for (int destinos = 1; destinos < numprocs; destinos++){
-      MPI_Send(&n, 1, MPI_INT, destinos, 0, MPI_COMM_WORLD);
-      MPI_Send(&L, 1, MPI_CHAR, destinos, 0, MPI_COMM_WORLD);
+      MPI_Send(&n, 1, MPI_INT, destinos, 1, MPI_COMM_WORLD);
+      MPI_Send(&L, 1, MPI_CHAR, destinos, 2, MPI_COMM_WORLD);
     }
   }
   else{
-    MPI_Recv(&n, 1, MPI_INT, 0, MPI_ANY_TAG, MPI_COMM_WORLD, MPI_STATUS_IGNORE); //ToDo: No creo que aquí el tag sea MPI_ANY_TAG
-    MPI_Recv(&L, 1, MPI_CHAR, 0, MPI_ANY_TAG, MPI_COMM_WORLD, MPI_STATUS_IGNORE); //ToDo: No creo que aquí el tag sea MPI_ANY_TAG
+    MPI_Recv(&n, 1, MPI_INT, 0, 1, MPI_COMM_WORLD, MPI_STATUS_IGNORE); 
+    MPI_Recv(&L, 1, MPI_CHAR, 0, 2, MPI_COMM_WORLD, MPI_STATUS_IGNORE); 
   }
 
   cadena = (char *) malloc(n * sizeof(char));
@@ -60,8 +60,6 @@ int main(int argc, char *argv[]){
       count++;
     }
   }
-
-  printf("%s\n", cadena);
 
   if(rank == 0){
     count_total = count; // El 0 empieza sumando sus propias letras
@@ -74,7 +72,7 @@ int main(int argc, char *argv[]){
     printf("El numero de apariciones de la letra %c es %d\n", L, count_total);
   }
   else {
-    MPI_Send(&count, 1, MPI_INT, 0, 0, MPI_COMM_WORLD); //ToDo: No creo que aquí el tal sea MPI_ANY_TAG
+    MPI_Send(&count, 1, MPI_INT, 0, 0, MPI_COMM_WORLD); 
   }
     
   MPI_Finalize(); // 5. wait for all processes
