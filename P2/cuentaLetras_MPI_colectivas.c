@@ -19,9 +19,32 @@ void inicializaCadena(char *cadena, int n){
   }
 }
 
+void MPI_Binomial_Colectiva(void* data, int count, MPI_Datatype datatype, int root, MPI_Comm comm){
+  int numprocs, rank;
+
+  MPI_Comm_size(MPI_COMM_WORLD, &numprocs);
+  MPI_Comm_rank(MPI_COMM_WORLD, &rank); 
+
+  for(int i=0; i<numprocs; i=i*2){
+    if(rank<1){
+      int destino = rank + i;
+      if(destino < numprocs){
+        MPI_Send(data, count, datatype, destino, 0, comm);
+      }
+    }
+    else{
+      int origen = rank - i;
+      if(origen >= 0){
+        MPI_Recv(data, count, datatype, origen, 0, comm, MPI_STATUS_IGNORE);
+      }
+    }
+  }
+  return 0;
+}
+
 int main(int argc, char *argv[]){
   int numprocs, rank;
-  int i, n, count=0;
+  int i, n, count = 0;
   int count_total = 0;
   char *cadena;
   char L;
@@ -44,7 +67,9 @@ int main(int argc, char *argv[]){
 
   MPI_Bcast(&n, 1, MPI_INT, 0, MPI_COMM_WORLD);
   MPI_Bcast(&L, 1, MPI_CHAR, 0, MPI_COMM_WORLD);
-
+  //MPI_Binomial_Colectiva(&n, 1, MPI_INT, 0, MPI_COMM_WORLD);
+  //MPI_Binomial_Colectiva(&L, 1, MPI_CHAR, 0, MPI_COMM_WORLD);
+  
   cadena = (char *) malloc(n * sizeof(char));
   inicializaCadena(cadena, n);
 
