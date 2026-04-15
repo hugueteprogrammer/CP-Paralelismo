@@ -105,12 +105,3 @@ int main(int argc, char *argv[]){
   free(cadena);
   return 0;
 }
-
-
-//Parte 1: Sustituir comunicacion punto a punto por comunicacion colectiva de MPI:
-  // 1. MPI_Bcast
-  // 2. MPI_Reduce  
-
-//Parte 2: Sustituir comunicacion punto a punto por implementaciones propias:
-  // 1. MPI_Bcast -> MPI_Binomial_Colectiva con los mismos parametros que MPI_Bcast (root 0) -> Se asume que el root siempre es el proceso 0
-  // 2. MPI_Reduce -> MPI_FlattreeColectiva con los mismos parametros que MPI_Reduce (operacion suma, raiz 0) -> Generalizar para cualquier raiz.
