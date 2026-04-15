@@ -19,8 +19,9 @@ void inicializaCadena(char *cadena, int n){
   }
 }
 
-void MPI_Binomial_Colectiva(void* data, int count, MPI_Datatype datatype, int root, MPI_Comm comm){
+int MPI_Binomial_Colectiva(void* data, int count, MPI_Datatype datatype, int root, MPI_Comm comm){
   int numprocs, rank;
+  int error = MPI_SUCCESS;
 
   MPI_Comm_size(MPI_COMM_WORLD, &numprocs);
   MPI_Comm_rank(MPI_COMM_WORLD, &rank); 
@@ -29,32 +30,52 @@ void MPI_Binomial_Colectiva(void* data, int count, MPI_Datatype datatype, int ro
     if(rank < i){
       int destino = rank + i;
       if(destino < numprocs){
-        MPI_Send(data, count, datatype, destino, 0, comm);
+        error = MPI_Send(data, count, datatype, destino, 0, comm);
+        if(error != MPI_SUCCESS){
+          return error;
+        }
       }
     }
     else if (rank >= i && rank < i * 2){
       int origen = rank - i;
       if(origen >= 0){
-        MPI_Recv(data, count, datatype, origen, 0, comm, MPI_STATUS_IGNORE);
+        error =MPI_Recv(data, count, datatype, origen, 0, comm, MPI_STATUS_IGNORE);
+        if(error != MPI_SUCCESS){
+          return error;
+        }
       }
     }
   }
+  return MPI_SUCCESS;
 }
 
 //Asumimos que la operacion es MPI_SUM y el tipo de dato MPI_INT
-void MPI_FlattreeColectiva(int *buff, int *recvbuff, int count, int root, MPI_Comm comm, int rank, int numprocs){
+int MPI_FlattreeColectiva(int *buff, int *recvbuff, int count, int root, MPI_Comm comm){
+  int numprocs, rank;
+  int error = MPI_SUCCESS;
+
+  MPI_Comm_size(MPI_COMM_WORLD, &numprocs);
+  MPI_Comm_rank(MPI_COMM_WORLD, &rank); 
+
   if(rank == root){
     *recvbuff = *buff; 
 
     for (int destinos = 1; destinos < numprocs; destinos++){
       int count_destino;
-      MPI_Recv(&count_destino, count, MPI_INT, MPI_ANY_SOURCE, 0, comm, MPI_STATUS_IGNORE);
+      error = MPI_Recv(&count_destino, count, MPI_INT, MPI_ANY_SOURCE, 0, comm, MPI_STATUS_IGNORE);
+      if(error != MPI_SUCCESS){
+        return error;
+      }
       *recvbuff += count_destino;
     }
   }
   else{ 
-    MPI_Send(buff, count, MPI_INT, root, 0, comm); 
+    error = MPI_Send(buff, count, MPI_INT, root, 0, comm);
+    if(error != MPI_SUCCESS){
+      return error;
+    }
   }
+  return MPI_SUCCESS;
 }
 
 int main(int argc, char *argv[]){
@@ -95,7 +116,7 @@ int main(int argc, char *argv[]){
   }
   
   //MPI_Reduce(&count, &count_total, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);
-  MPI_FlattreeColectiva(&count, &count_total, 1, 0, MPI_COMM_WORLD, rank, numprocs);
+  MPI_FlattreeColectiva(&count, &count_total, 1, 0, MPI_COMM_WORLD);
 
   if(rank == 0)
     printf("El numero de apariciones de la letra %c es %d\n", L, count_total);
