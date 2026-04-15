@@ -66,7 +66,7 @@ int main(int argc, char *argv[]){
     // Bucle para recibir los contadores de cada proceso destino y sumarlos
     for (int destinos = 1; destinos < numprocs; destinos++){
       int count_destino;
-      MPI_Recv(&count_destino, 1, MPI_INT, destinos, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+      MPI_Recv(&count_destino, 1, MPI_INT, MPI_ANY_SOURCE, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
       count_total += count_destino;
     }
     printf("El numero de apariciones de la letra %c es %d\n", L, count_total);
