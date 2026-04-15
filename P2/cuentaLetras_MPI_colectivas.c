@@ -38,19 +38,12 @@ int main(int argc, char *argv[]){
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);     // 4. get self rank
     
   if(rank == 0){
-    //Lectura de argv
     n = atoi(argv[1]);
     L = *argv[2];
-    //Bucle para enviar n y L a los procesos destino
-    for (int destinos = 1; destinos < numprocs; destinos++){
-      MPI_Send(&n, 1, MPI_INT, destinos, 1, MPI_COMM_WORLD);
-      MPI_Send(&L, 1, MPI_CHAR, destinos, 2, MPI_COMM_WORLD);
-    }
   }
-  else{
-    MPI_Recv(&n, 1, MPI_INT, 0, 1, MPI_COMM_WORLD, MPI_STATUS_IGNORE); 
-    MPI_Recv(&L, 1, MPI_CHAR, 0, 2, MPI_COMM_WORLD, MPI_STATUS_IGNORE); 
-  }
+
+  MPI_Bcast(&n, 1, MPI_INT, 0, MPI_COMM_WORLD);
+  MPI_Bcast(&L, 1, MPI_CHAR, 0, MPI_COMM_WORLD);
 
   cadena = (char *) malloc(n * sizeof(char));
   inicializaCadena(cadena, n);
@@ -60,20 +53,11 @@ int main(int argc, char *argv[]){
       count++;
     }
   }
+  
+  MPI_Reduce(&count, &count_total, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);
 
-  if(rank == 0){
-    count_total = count; // El 0 empieza sumando sus propias letras
-    // Bucle para recibir los contadores de cada proceso destino y sumarlos
-    for (int destinos = 1; destinos < numprocs; destinos++){
-      int count_destino;
-      MPI_Recv(&count_destino, 1, MPI_INT, destinos, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
-      count_total += count_destino;
-    }
+  if(rank == 0)
     printf("El numero de apariciones de la letra %c es %d\n", L, count_total);
-  }
-  else {
-    MPI_Send(&count, 1, MPI_INT, 0, 0, MPI_COMM_WORLD); 
-  }
     
   MPI_Finalize(); // 5. wait for all processes
                   // and finalize MPI environment
