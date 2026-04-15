@@ -41,6 +41,22 @@ void MPI_Binomial_Colectiva(void* data, int count, MPI_Datatype datatype, int ro
   }
 }
 
+//Asumimos que la operacion es MPI_SUM y el tipo de dato MPI_INT
+void MPI_FlattreeColectiva(int *buff, int *recvbuff, int count, int root, MPI_Comm comm, int rank, int numprocs){
+  if(rank == root){
+    *recvbuff = *buff; 
+
+    for (int destinos = 1; destinos < numprocs; destinos++){
+      int count_destino;
+      MPI_Recv(&count_destino, count, MPI_INT, MPI_ANY_SOURCE, 0, comm, MPI_STATUS_IGNORE);
+      *recvbuff += count_destino;
+    }
+  }
+  else{ 
+    MPI_Send(buff, count, MPI_INT, root, 0, comm); 
+  }
+}
+
 int main(int argc, char *argv[]){
   int numprocs, rank;
   int i, n, count = 0;
@@ -78,7 +94,8 @@ int main(int argc, char *argv[]){
     }
   }
   
-  MPI_Reduce(&count, &count_total, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);
+  //MPI_Reduce(&count, &count_total, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);
+  MPI_FlattreeColectiva(&count, &count_total, 1, 0, MPI_COMM_WORLD, rank, numprocs);
 
   if(rank == 0)
     printf("El numero de apariciones de la letra %c es %d\n", L, count_total);
