@@ -23,8 +23,8 @@ int MPI_Binomial_Colectiva(void* data, int count, MPI_Datatype datatype, int roo
   int numprocs, rank;
   int error = MPI_SUCCESS;
 
-  MPI_Comm_size(MPI_COMM_WORLD, &numprocs);
-  MPI_Comm_rank(MPI_COMM_WORLD, &rank); 
+  MPI_Comm_size(comm, &numprocs);
+  MPI_Comm_rank(comm, &rank); 
 
   for(int i = 1; i < numprocs; i = i * 2){
     if(rank < i){
@@ -54,8 +54,8 @@ int MPI_FlattreeColectiva(int *buff, int *recvbuff, int count, int root, MPI_Com
   int numprocs, rank;
   int error = MPI_SUCCESS;
 
-  MPI_Comm_size(MPI_COMM_WORLD, &numprocs);
-  MPI_Comm_rank(MPI_COMM_WORLD, &rank); 
+  MPI_Comm_size(comm, &numprocs);
+  MPI_Comm_rank(comm, &rank); 
 
   if(rank == root){
     *recvbuff = *buff; 
