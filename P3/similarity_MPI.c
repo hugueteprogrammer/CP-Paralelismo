@@ -89,6 +89,8 @@ int main(int argc, char *argv[] ) {
   gettimeofday(&tv2, NULL); 
   int microseconds = (tv2.tv_usec - tv1.tv_usec)+ 1000000 * (tv2.tv_sec - tv1.tv_sec);
 
+  printf ("Time (seconds) = %lf\n", (double) microseconds/1E6);
+
   //Imprimir resultados
   if (rank == 0) {
     if (DEBUG == 1) {
@@ -103,7 +105,6 @@ int main(int argc, char *argv[] ) {
         }
         printf("\n");
     } else {
-      printf ("Time (seconds) = %lf\n", (double) microseconds/1E6);
       printf("Programa terminado exitosamente con %d procesos.\n", numprocs);
     }
   }
