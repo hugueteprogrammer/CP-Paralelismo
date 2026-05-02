@@ -61,39 +61,40 @@ int main(int argc, char *argv[] ) {
   int tamano = M / numprocs;
   int restante = M % numprocs;
   int tamano_local = (rank < restante) ? tamano + 1 : tamano;
+  double start_time = 0.0, t_comm = 0.0, t_comp = 0.0;
 
   
   //Proceso 0 inicializa los datos y preparar los arrays para Scatterv y Gatherv
   if (rank == 0) {
-        data1 = (int *) malloc(M * N * sizeof(int));
-        data2 = (int *) malloc(M * N * sizeof(int));
-        result = (int *) malloc(M * sizeof(int));
+    data1 = (int *) malloc(M * N * sizeof(int));
+    data2 = (int *) malloc(M * N * sizeof(int));
+    result = (int *) malloc(M * sizeof(int));
         
-        // Solo el rank 0 necesita estos arrays para Scatterv/Gatherv
-        sendcounts = (int *) malloc(numprocs * sizeof(int));
-        displs = (int *) malloc(numprocs * sizeof(int));
-        recvcounts = (int *) malloc(numprocs * sizeof(int));
-        displs_res = (int *) malloc(numprocs * sizeof(int));
+    // Solo el rank 0 necesita estos arrays para Scatterv/Gatherv
+    sendcounts = (int *) malloc(numprocs * sizeof(int));
+    displs = (int *) malloc(numprocs * sizeof(int));
+    recvcounts = (int *) malloc(numprocs * sizeof(int));
+    displs_res = (int *) malloc(numprocs * sizeof(int));
 
-        int displs_actual = 0;
-        int displs_res_actual = 0;
+    int displs_actual = 0;
+    int displs_res_actual = 0;
 
-        for(int r = 0; r < numprocs; r++){
-            int r_tam = (r < restante) ? tamano + 1 : tamano;
+    for(int r = 0; r < numprocs; r++){
+      int r_tam = (r < restante) ? tamano + 1 : tamano;
             
-            sendcounts[r] = r_tam * N;
-            displs[r] = displs_actual;
-            displs_actual += sendcounts[r];
+      sendcounts[r] = r_tam * N;
+      displs[r] = displs_actual;
+      displs_actual += sendcounts[r];
 
-            recvcounts[r] = r_tam;
-            displs_res[r] = displs_res_actual;
-            displs_res_actual += recvcounts[r];
-        }
+      recvcounts[r] = r_tam;
+      displs_res[r] = displs_res_actual;
+      displs_res_actual += recvcounts[r];
+    }
 
-        for(int i=0; i<M*N; i++) {
-            data1[i] = fast_rand();
-            data2[i] = fast_rand();
-        }
+    for(int i=0; i<M*N; i++) {
+      data1[i] = fast_rand();
+      data2[i] = fast_rand();
+    }
   }
   
   //Resto de procesos
@@ -101,27 +102,27 @@ int main(int argc, char *argv[] ) {
   int *data2_local = (int *) malloc(tamano_local*N*sizeof(int));
   int *result_local = (int *) malloc(tamano_local*sizeof(int));
 
-  gettimeofday(&tv1, NULL);
-
+  start_time = MPI_Wtime();
   //Scatter y Gather
   MPI_Scatterv(data1, sendcounts, displs, MPI_INT, data1_local, tamano_local*N, MPI_INT, 0, MPI_COMM_WORLD);
   MPI_Scatterv(data2, sendcounts, displs, MPI_INT, data2_local, tamano_local*N, MPI_INT, 0, MPI_COMM_WORLD);
+  t_comm += MPI_Wtime() - start_time;
 
+  start_time = MPI_Wtime();
   for(int i = 0; i < tamano_local; i++){
     result_local[i] = 0;
     for(int j = 0; j < N; j++){
       result_local[i] += base_distance(data1_local[i*N+j], data2_local[i*N+j]);
     }
   }
+  t_comp += MPI_Wtime() - start_time;
 
+  start_time = MPI_Wtime();
   MPI_Gatherv(result_local, tamano_local, MPI_INT, result, recvcounts, displs_res, MPI_INT, 0, MPI_COMM_WORLD); 
+  t_comm += MPI_Wtime() - start_time;
   
-  gettimeofday(&tv2, NULL); 
-  int microseconds = (tv2.tv_usec - tv1.tv_usec)+ 1000000 * (tv2.tv_sec - tv1.tv_sec);
-
-  if(rank == 0)
-    printf ("Time (seconds) = %lf\n", (double) microseconds/1E6);
-
+  printf ("Rank %d: Comm_Time = %lf s, Comp_Time = %lf s\n", rank, t_comm, t_comp);
+  
   //Imprimir resultados
   if (rank == 0) {
     if (DEBUG == 1) {
@@ -140,19 +141,17 @@ int main(int argc, char *argv[] ) {
     }
   }
 
-
   free(data1_local);
   free(data2_local);
   free(result_local);
-  free(sendcounts);
-  free(displs);
-  free(recvcounts);
-  free(displs_res);
-
   if (rank == 0) {
-      free(data1); 
-      free(data2); 
-      free(result);
+    free(sendcounts);
+    free(displs);
+    free(recvcounts);
+    free(displs_res);
+    free(data1); 
+    free(data2); 
+    free(result);
   }
   
   MPI_Finalize(); 
