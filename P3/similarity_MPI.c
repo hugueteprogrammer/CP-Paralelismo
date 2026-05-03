@@ -1,6 +1,5 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/time.h>
 #include <mpi.h>
 
 #define DEBUG 0
@@ -51,8 +50,6 @@ int main(int argc, char *argv[] ) {
   //Necesito inicializar estos punteros para evitar warnings en Scatterv y Gatherv, aunque solo el proceso 0 los usará
   int *data1 = NULL, *data2 = NULL, *result = NULL;
   int *sendcounts = NULL, *displs = NULL, *recvcounts = NULL, *displs_res = NULL;
-  struct timeval  tv1, tv2;
-
 
   MPI_Init(&argc, &argv);
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
