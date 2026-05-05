@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <mpi.h>
 
-#define DEBUG 0
+#define DEBUG 0 //0: solo tiempos, 1: checksum, 2: imprimir resultados
 
 /* 
 Translation of the DNA bases
