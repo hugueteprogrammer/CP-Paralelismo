@@ -88,9 +88,13 @@ int main(int argc, char *argv[] ) {
       displs_res_actual += recvcounts[r];
     }
 
-    for(int i=0; i<M*N; i++) {
-      data1[i] = fast_rand();
-      data2[i] = fast_rand();
+    /* Initialize Matrices */
+    for(int i=0;i<M;i++) {
+      for(int j=0;j<N;j++) {
+        /* random with 20% gap proportion */
+        data1[i*N+j] = fast_rand();
+        data2[i*N+j] = fast_rand();
+      }
     }
   }
   
