@@ -129,7 +129,7 @@ int main(int argc, char *argv[] ) {
   
   //Los procesos calculan su tiempo total y el proceso 0 obtiene el máximo para reportar el tiempo total
   t_local_total = MPI_Wtime() - t_local_start;
-  MPI_Reduce(&t_local_total, &t_total, 1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
+  MPI_Reduce(&t_local_total, &t_total, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
 
   //Cada proceso imprime su tiempo de comunicación y computación
   printf ("Rank %d: Comm_Time = %lf s, Comp_Time = %lf s\n", rank, t_comm, t_comp);
