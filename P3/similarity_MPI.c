@@ -4,12 +4,14 @@
 
 #define DEBUG 0
 
-/* Translation of the DNA bases
+/* 
+Translation of the DNA bases
    A -> 0
    C -> 1
    G -> 2
    T -> 3
-   N -> 4*/
+   N -> 4
+*/
 
 #define M  1000000 // Number of sequences
 #define N  200  // Number of bases per sequence
@@ -58,9 +60,8 @@ int main(int argc, char *argv[] ) {
   int tamano = M / numprocs;
   int restante = M % numprocs;
   int tamano_local = (rank < restante) ? tamano + 1 : tamano;
-  double start_time = 0.0, t_comm = 0.0, t_comp = 0.0;
+  double start_time = 0.0, t_comm = 0.0, t_comp = 0.0, t_local_total = 0.0, t_local_start = 0.0, t_total = 0.0;
 
-  
   //Proceso 0 inicializa los datos y preparar los arrays para Scatterv y Gatherv
   if (rank == 0) {
     data1 = (int *) malloc(M * N * sizeof(int));
@@ -88,7 +89,7 @@ int main(int argc, char *argv[] ) {
       displs_res_actual += recvcounts[r];
     }
 
-    /* Initialize Matrices */
+    //Inicializar matrices
     for(int i=0;i<M;i++) {
       for(int j=0;j<N;j++) {
         /* random with 20% gap proportion */
@@ -102,6 +103,10 @@ int main(int argc, char *argv[] ) {
   int *data1_local = (int *) malloc(tamano_local*N*sizeof(int));
   int *data2_local = (int *) malloc(tamano_local*N*sizeof(int));
   int *result_local = (int *) malloc(tamano_local*sizeof(int));
+
+  if (rank == 0) {
+    t_local_start = MPI_Wtime();
+  }
 
   start_time = MPI_Wtime();
   //Scatter y Gather
@@ -122,8 +127,13 @@ int main(int argc, char *argv[] ) {
   MPI_Gatherv(result_local, tamano_local, MPI_INT, result, recvcounts, displs_res, MPI_INT, 0, MPI_COMM_WORLD); 
   t_comm += MPI_Wtime() - start_time;
   
+  //Los procesos calculan su tiempo total y el proceso 0 obtiene el máximo para reportar el tiempo total
+  t_local_total = MPI_Wtime() - t_local_start;
+  MPI_Reduce(&t_local_total, &t_total, 1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
+
+  //Cada proceso imprime su tiempo de comunicación y computación
   printf ("Rank %d: Comm_Time = %lf s, Comp_Time = %lf s\n", rank, t_comm, t_comp);
-  
+
   //Imprimir resultados
   if (rank == 0) {
     if (DEBUG == 1) {
@@ -138,6 +148,7 @@ int main(int argc, char *argv[] ) {
         }
         printf("\n");
     } else {
+      printf("Time (seconds) = %lf\n", t_total);
       printf("Programa terminado exitosamente con %d procesos.\n", numprocs);
     }
   }
