@@ -1,72 +1,126 @@
 #include "rec_mutex.h"
 
 int rec_mutex_init(rec_mutex_t *m) {
-    int res = pthread_mutex_init(&m->real,NULL);
-    
-    if (res != 0)
-        return res;
-    m-> num_locks = 0;
-    
+    if (m == NULL) {
+        return -1;
+    }
+
+    if (pthread_mutex_init(&m->real, NULL) != 0) {
+        return -1;
+    }
+    if (pthread_cond_init(&m->cond, NULL) != 0) {
+        pthread_mutex_destroy(&m->real);
+        return -1;
+    }
+
+    m->num_locks = 0;
     return 0;
 }
 
 int rec_mutex_destroy(rec_mutex_t *m) {
-    if(m->num_locks != 0)
+    if (m == NULL) {
         return -1;
-    return pthread_mutex_destroy(&m->real);
+    }
+
+    if (pthread_mutex_lock(&m->real) != 0) {
+        return -1;
+    }
+    if (m->num_locks != 0) {
+        pthread_mutex_unlock(&m->real);
+        return -1;
+    }
+    pthread_mutex_unlock(&m->real);
+
+    int rc = 0;
+    if (pthread_cond_destroy(&m->cond) != 0) {
+        rc = -1;
+    }
+    if (pthread_mutex_destroy(&m->real) != 0) {
+        rc = -1;
+    }
+    return rc;
 }
 
 int rec_mutex_lock(rec_mutex_t *m) {
-    pthread_t self = pthread_self();
-
-    if(m->num_locks > 0 && pthread_equal(m->owner, self)){
-        m->num_locks++;
-        return 0;
+    if (m == NULL) {
+        return -1;
     }
 
-    //Si llegamos hasta aquí el mutex está libre o no somos su dueño
-    int res = pthread_mutex_lock(&m->real);
-    if(res != 0) 
-        return res; 
-    
-    m -> owner = self; 
-    m -> num_locks = 1; 
+    pthread_t self = pthread_self();
 
+    if (pthread_mutex_lock(&m->real) != 0) {
+        return -1;
+    }
+
+    while (m->num_locks > 0 && !pthread_equal(m->owner, self)) {
+        pthread_cond_wait(&m->cond, &m->real);
+    }
+
+    if (m->num_locks == INT_MAX) {
+        pthread_mutex_unlock(&m->real);
+        return -1;
+    }
+
+    if (m->num_locks == 0) {
+        m->owner = self;
+    }
+    m->num_locks++;
+
+    pthread_mutex_unlock(&m->real);
     return 0;
 }
 
 int rec_mutex_unlock(rec_mutex_t *m) {
-    pthread_t self = pthread_self();
-
-    if(m->num_locks > 0 && pthread_equal(m->owner,self)){
-        m->num_locks--;
-
-        if(m->num_locks == 0)
-            return pthread_mutex_unlock(&m->real); 
-
-        return 0;
+    if (m == NULL) {
+        return -1;
     }
 
-    //No somos dueños o ya estaba desbloqueado
-    return -1;
+    pthread_t self = pthread_self();
+
+    if (pthread_mutex_lock(&m->real) != 0) {
+        return -1;
+    }
+
+    if (m->num_locks == 0 || !pthread_equal(m->owner, self)) {
+        pthread_mutex_unlock(&m->real);
+        return -1;
+    }
+
+    m->num_locks--;
+    if (m->num_locks == 0) {
+        pthread_cond_signal(&m->cond);
+    }
+
+    pthread_mutex_unlock(&m->real);
+    return 0;
 }
 
 int rec_mutex_trylock(rec_mutex_t *m) {
+    if (m == NULL) {
+        return -1;
+    }
+
     pthread_t self = pthread_self();
 
-    if(m->num_locks > 0 && pthread_equal(m->owner, self)){
-        m->num_locks++;
-        return 0;
+    if (pthread_mutex_lock(&m->real) != 0) {
+        return -1;
     }
 
-    int res = pthread_mutex_trylock(&m->real);
+    if (m->num_locks > 0 && !pthread_equal(m->owner, self)) {
+        pthread_mutex_unlock(&m->real);
+        return -1;
+    }
 
-    if(res == 0){
+    if (m->num_locks == INT_MAX) {
+        pthread_mutex_unlock(&m->real);
+        return -1;
+    }
+
+    if (m->num_locks == 0) {
         m->owner = self;
-        m->num_locks = 1;
-        return 0;
     }
+    m->num_locks++;
 
-    //Si llegamos hasta aquí es que otro hilo lo tiene (res != 0)
-    return res;
+    pthread_mutex_unlock(&m->real);
+    return 0;
 }

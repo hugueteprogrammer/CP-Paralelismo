@@ -1,11 +1,12 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -g -pthread
+CC     = gcc
+CFLAGS = -Wall -Wextra -Wpedantic -g -pthread
 
-TARGET = rec_main
-
-SRCS = rec_main.c rec_mutex.c
-OBJS = $(SRCS:.c=.o)
+TARGET  = rec_main
+SRCS    = rec_main.c rec_mutex.c
+OBJS    = $(SRCS:.c=.o)
 HEADERS = rec_mutex.h
+
+.PHONY: all clean
 
 all: $(TARGET)
 
