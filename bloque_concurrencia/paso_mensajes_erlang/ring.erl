@@ -1,41 +1,43 @@
 -module(ring).
 
--export([start/1, send/3, stop/1, first_node/1, init_ring/3]).
+-export([start/1, send/3, stop/1]).
 
-start(N) ->
-    spawn(?MODULE, first_node, [N]). 
-    
-send(Pid, N, Msg) ->
+start(N) when N > 0 ->
+    spawn(fun() -> first_node(N) end).
+
+send(Pid, N, Msg) when N >= 0 ->
     Pid ! {msg, N, Msg},
+    ok;
+send(_Pid, _N, _Msg) ->
     ok.
 
 stop(Pid) ->
-    Pid ! {stop},
+    Pid ! stop,
     ok.
 
+% Internal functions ----------------------------------------------------------
+
+first_node(1) ->
+    node_loop(self(), 1);
 first_node(N) ->
-    node_loop(spawn(?MODULE, init_ring, [N-1, self(), 2]), 1).
+    Next = spawn(fun() -> init_ring(N - 1, self(), 2) end),
+    node_loop(Next, 1).
 
+init_ring(1, Pid1, Cnt) ->
+    node_loop(Pid1, Cnt);
 init_ring(N, Pid1, Cnt) ->
-    case N of 
-        1 -> 
-            node_loop(Pid1, Cnt); 
-        _ -> 
-            node_loop(spawn(?MODULE, init_ring, [N-1, Pid1, Cnt+1]), Cnt)
-    end. 
+    Next = spawn(fun() -> init_ring(N - 1, Pid1, Cnt + 1) end),
+    node_loop(Next, Cnt).
 
-node_loop(Next_node, Id) ->
-    receive 
-        {msg, N, Msg} ->
-            case N of 
-                0 -> 
-                    node_loop(Next_node, Id);
-                _ -> 
-                    io:format("~p receiving message ~p with ~p left ~n", [Id-1, Msg, N-1]),
-                    Next_node ! {msg, N-1, Msg},
-                    node_loop(Next_node, Id)
-            end;
-        {stop} -> 
-            Next_node ! {stop},
+node_loop(NextNode, Id) ->
+    receive
+        {msg, N, Msg} when N > 0 ->
+            io:format("~p receiving message ~p with ~p left~n", [Id - 1, Msg, N - 1]),
+            NextNode ! {msg, N - 1, Msg},
+            node_loop(NextNode, Id);
+        {msg, _N, _Msg} ->
+            node_loop(NextNode, Id);
+        stop ->
+            NextNode ! stop,
             ok
-    end. 
+    end.
