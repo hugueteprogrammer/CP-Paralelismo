@@ -1,3 +1,5 @@
+<img width="1280" height="720" alt="Foto Promocional" src="https://github.com/user-attachments/assets/9b91a10f-fa37-4a0c-9a28-92e6dca1a588" />
+
 # sync-and-scale
 
 Colección de implementaciones de programación concurrente y paralela que recorre tres paradigmas: **memoria compartida (C / Pthreads)**, **paso de mensajes y actores (Erlang)** y **memoria distribuida (C / MPI)**. Incluye primitivas de sincronización construidas desde cero, operaciones colectivas MPI propias y análisis de escalabilidad sobre un caso de distancia de secuencias de ADN.
