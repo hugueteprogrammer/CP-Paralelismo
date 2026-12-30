@@ -1,13 +1,17 @@
-#ifndef __OPTIONS_H__
-#define __OPTIONS_H__
+#ifndef OPTIONS_H
+#define OPTIONS_H
+#include <errno.h>
+#include <getopt.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 struct options {
-	int barbers;
-	int customers;
-	int cut_time; // time that it takes to cut the hair (in usecs)
+    int barbers;
+    int customers;
+    int cut_time; /* tiempo de corte en milisegundos */
 };
 
 int read_options(int argc, char **argv, struct options *opt);
-
 
 #endif

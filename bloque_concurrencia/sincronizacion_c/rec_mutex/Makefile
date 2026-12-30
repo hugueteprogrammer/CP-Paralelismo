@@ -1,7 +1,7 @@
 CC     = gcc
 CFLAGS = -Wall -Wextra -Wpedantic -g -pthread
 
-TARGET  = rec_main
+TARGET  = prueba
 SRCS    = rec_main.c rec_mutex.c
 OBJS    = $(SRCS:.c=.o)
 HEADERS = rec_mutex.h
