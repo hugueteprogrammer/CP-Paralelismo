@@ -1,0 +1,52 @@
+Archivos objeto y librerías compiladas (C)
+
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.out
+*.exe
+
+Ejecutables de las prácticas (sin extensión)
+
+E1
+E2
+E3
+E4
+E5
+barber
+cuentaLetras
+cuentaLetras_MPI
+cuentaLetras_MPI_colectivas
+similarity
+similarity_MPI
+bin/
+build/
+
+Erlang
+
+*.beam
+erl_crash.dump
+
+Depuración y perfilado
+
+.dSYM/
+core
+core.
+gmon.out
+vgcore.*
+
+Archivos temporales y del sistema operativo
+
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+Editores e IDEs
+
+.vscode/
+.idea/
+*.code-workspace
