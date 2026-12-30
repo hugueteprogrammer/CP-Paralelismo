@@ -1,16 +1,17 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -pthread
+CC     = gcc
+CFLAGS = -Wall -Wextra -Wpedantic -pthread
 
-TARGET = prueba #PARA EJECUTARLO SE PONE ./prueba EN LA TERMINAL DESDE LA CARPETA prio_mutex HABIENDO COMPILADO ANTES CON make
+TARGET = prueba
+OBJS   = prio_main.o prio_mutex.o
 
-OBJS = prio_main.o prio_mutex.o
+.PHONY: all clean
 
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $(TARGET) $(OBJS)
 
-main.o: prio_main.c prio_mutex.h
+prio_main.o: prio_main.c prio_mutex.h
 	$(CC) $(CFLAGS) -c prio_main.c
 
 prio_mutex.o: prio_mutex.c prio_mutex.h

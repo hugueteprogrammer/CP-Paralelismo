@@ -1,84 +1,112 @@
 #include "prio_mutex.h"
+#include <stdio.h>
+#include <unistd.h>
 
-struct prio_mutex_t {
-    //PROTEGE EL ACCESO A LAS VARIABLES INTERNAS
-    pthread_mutex_t internal_mutex; 
-    //ESTADO
-    bool is_locked;
-    //NUMERO DE PRIORIDADES QUE TENDRA EL MUTEX
-    int number_of_locks;
-    //ARRAY QUE GUARDA CUANTOS HILOS ESTAN ESPERANDO POR CADA PRIORIDAD
-    int *waiting_threads;
-    //ARRAY DINAMECA DE CONDICIONES PARA CADA PRIORIDAD
-    pthread_cond_t *cond;
-};
+static prio_mutex_t mi_mutex;
+static int en_cs = 0;
+static int orden[3] = {-1, -1, -1};
+static int idx_orden = 0;
+static int error_prueba = 0;
 
-//VARIABLE GLOBAL PARA QUE TODOS LOS HILOS LA VEAN FACILMENTE EN LA PRUEBA
-prio_mutex_t mi_mutex;
+void *hilo_trabajador(void *arg) {
+    int mi_prioridad = *(int *)arg;
 
-//FUNCION QUE EJECUTARAN LOS HILOS TRABAJADORES
-void* hilo_trabajador(void* arg) {
-    int mi_prioridad = *(int*)arg;
-    
     printf("[-] Hilo con prioridad %d: Intentando bloquear...\n", mi_prioridad);
-    
-    prio_mutex_lock(&mi_mutex, mi_prioridad);
-    
+    if (prio_mutex_lock(&mi_mutex, mi_prioridad) != 0) {
+        fprintf(stderr, "[ERROR] lock fallo para prioridad %d\n", mi_prioridad);
+        return NULL;
+    }
+
+    if (en_cs != 0) {
+        fprintf(stderr, "[ERROR] Exclusion mutua violada por prioridad %d\n", mi_prioridad);
+        error_prueba = 1;
+    }
+    en_cs = 1;
+    orden[idx_orden++] = mi_prioridad;
+
     printf("[+] Hilo con prioridad %d: ENTRÓ en la sección crítica.\n", mi_prioridad);
-    sleep(1); //SIMULA TRABAJO
+    sleep(1);
     printf("[<] Hilo con prioridad %d: SALIENDO y liberando mutex.\n", mi_prioridad);
-    
+
+    en_cs = 0;
     prio_mutex_unlock(&mi_mutex);
-    
     return NULL;
 }
 
-//HILO ESPECIAL QUE BLOQUEA EL MUTEX AL PRINCIPIO Y SE QUEDA DURMIENDO, SIMULANDO UN PROBLEMA O UNA TAREA LARGA
-void* hilo_bloqueador(void *arg) {
-    printf("[!] Bloqueador: Tomando el mutex y durmiendo 3 segundos...\n");
-    prio_mutex_lock(&mi_mutex, 0); 
-    
-    sleep(3); //MIENTRAS DUERME, LOS DEMÁS HILOS SE QUEDAN ESPERANDO
-    
-    printf("[!] Bloqueador: Despierto. Liberando el mutex de golpe.\n");
+void *hilo_bloqueador(void *arg) {
+    (void)arg;
+    printf("[!] Bloqueador: Tomando el mutex y durmiendo 4 segundos...\n");
+    prio_mutex_lock(&mi_mutex, 0);
+
+    en_cs = 1;
+    sleep(4);
+    en_cs = 0;
+
+    printf("[!] Bloqueador: Despierto. Liberando el mutex.\n");
     prio_mutex_unlock(&mi_mutex);
-    
     return NULL;
 }
 
-int main() {
-    //INICIALIZACION CON 3 NIVELES DE PRIORIODAD (0, 1 y 2 siendo 0 la más alta.)
-    prio_mutex_init(&mi_mutex, 3);
-    
+int main(void) {
+    if (prio_mutex_init(&mi_mutex, 3) != 0) {
+        fprintf(stderr, "[ERROR] No se pudo inicializar prio_mutex.\n");
+        return 1;
+    }
+
+    /* Comprobacion de entradas invalidas, trylock y doble unlock */
+    if (prio_mutex_lock(&mi_mutex, -1) != -1 || prio_mutex_lock(&mi_mutex, 3) != -1) {
+        fprintf(stderr, "[ERROR] No rechazo prioridades fuera de rango.\n");
+        error_prueba = 1;
+    }
+    if (prio_mutex_trylock(&mi_mutex) != 0) {
+        fprintf(stderr, "[ERROR] trylock fallo con el mutex libre.\n");
+        error_prueba = 1;
+    } else if (prio_mutex_trylock(&mi_mutex) != -1) {
+        fprintf(stderr, "[ERROR] trylock entro con el mutex ocupado.\n");
+        error_prueba = 1;
+    }
+    if (prio_mutex_unlock(&mi_mutex) != 0) {
+        fprintf(stderr, "[ERROR] unlock fallo tras trylock.\n");
+        error_prueba = 1;
+    }
+    if (prio_mutex_unlock(&mi_mutex) != -1) {
+        fprintf(stderr, "[ERROR] unlock no rechazo doble desbloqueo.\n");
+        error_prueba = 1;
+    }
+
+    /* Prueba de orden por prioridad: llegan en orden 2 -> 1 -> 0 y deben entrar 0 -> 1 -> 2 */
     pthread_t bloqueador, t_prio2, t_prio1, t_prio0;
-    
-    //LANZAMOS EL BLOQUEADOR
-    pthread_create(&bloqueador, NULL, hilo_bloqueador, NULL);
-    sleep(1); //ASEGURAMOS QUE LLEGUE EL BLOQUEADOR ANTES DE LOS DEMÁS CON UN SEGUNDO DE ESPERA
-    
-    //VARIABLES CON LAS PRIORIDADES
     int p2 = 2, p1 = 1, p0 = 0;
-    
-    //Lanzar los hilos en el PEOR orden posible (el de menor prioridad primero)
-    //para demostrar que, aunque llegue antes, el de prioridad 0 le "robará" el turno.
+
+    pthread_create(&bloqueador, NULL, hilo_bloqueador, NULL);
+    sleep(1);
+
     pthread_create(&t_prio2, NULL, hilo_trabajador, &p2);
-    sleep(1); //Llega el de prioridad baja y se queda esperando
-    
+    sleep(1);
+
     pthread_create(&t_prio1, NULL, hilo_trabajador, &p1);
-    sleep(1); //Llega el de prioridad media y se pone delante de él
-    
+    sleep(1);
+
     pthread_create(&t_prio0, NULL, hilo_trabajador, &p0);
-    //Llega el de prioridad alta y se pone primero en la cola
-    
-    //ESPERAR A QUE TODOS TERMINEN
+
     pthread_join(bloqueador, NULL);
     pthread_join(t_prio2, NULL);
     pthread_join(t_prio1, NULL);
     pthread_join(t_prio0, NULL);
-    
-    // Limpiamos la memoria
+
+    if (orden[0] != 0 || orden[1] != 1 || orden[2] != 2) {
+        fprintf(stderr, "[ERROR] Orden inesperado: %d, %d, %d\n",
+                orden[0], orden[1], orden[2]);
+        error_prueba = 1;
+    }
+
     prio_mutex_destroy(&mi_mutex);
-    
-    printf("Programa de prueba terminado con éxito.\n");
+
+    if (error_prueba) {
+        printf("Programa de prueba terminado con ERRORES.\n");
+        return 1;
+    }
+    printf("Programa de prueba terminado con éxito (orden: %d -> %d -> %d).\n",
+           orden[0], orden[1], orden[2]);
     return 0;
 }
