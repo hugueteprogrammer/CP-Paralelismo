@@ -20,7 +20,8 @@ stop(Pid) ->
 first_node(1) ->
     node_loop(self(), 1);
 first_node(N) ->
-    Next = spawn(fun() -> init_ring(N - 1, self(), 2) end),
+    Self = self(),
+    Next = spawn(fun() -> init_ring(N - 1, Self, 2) end),
     node_loop(Next, 1).
 
 init_ring(1, Pid1, Cnt) ->
